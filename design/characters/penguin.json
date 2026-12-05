@@ -1,0 +1,46 @@
+{
+  "id": "penguin",
+  "name": {
+    "ja": "ペンギン",
+    "en": "Penguin"
+  },
+  "palette": {
+    "o": "#2a2f3d",
+    "g": "#8f97a8",
+    "G": "#6b7385",
+    "h": "#b7bfcd",
+    "w": "#f4f6fa",
+    "s": "#d6dbe5",
+    "e": "#14161c",
+    "B": "#3a3f4d",
+    "p": "#ffb7c4",
+    "F": "#f0a24a"
+  },
+  "main": [
+    "......oooo......",
+    "....oohgggoo....",
+    "...ohggggggGo...",
+    "..ohggggggggGo..",
+    "..ogwwwwwwwwGo..",
+    ".ogwwwwwwwwwwGo.",
+    ".ogwwewwwwewwGo.",
+    "oggwwewBBwewwGGo",
+    "oggppwwBBwwppgGo",
+    "oGgwwwwwwwwwwgGo",
+    "oGgswwwwwwwwsgGo",
+    ".oGgsswwwwssgGo.",
+    "..oGGssssssGGo..",
+    "...oooooooooo...",
+    "....FF....FF...."
+  ],
+  "child": [
+    "..oooo..",
+    ".oggggo.",
+    "ogwwwwgo",
+    "ogewwego",
+    "ogpBBpgo",
+    ".oswwso.",
+    "..oooo..",
+    "..F..F.."
+  ]
+}

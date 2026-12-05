@@ -1,0 +1,43 @@
+{
+  "id": "mochi",
+  "name": {
+    "ja": "おもち",
+    "en": "Mochi"
+  },
+  "palette": {
+    "o": "#5b4b6b",
+    "w": "#fffaf6",
+    "s": "#eee2ea",
+    "S": "#d9c7d7",
+    "h": "#ffffff",
+    "e": "#3b2f48",
+    "p": "#ffadc0",
+    "m": "#9a5a6a"
+  },
+  "main": [
+    "................",
+    "................",
+    "......oooo......",
+    "....oowwwwoo....",
+    "...owwwwwwwwo...",
+    "..owhhwwwwwwwo..",
+    ".owhwwwwwwwwwwo.",
+    ".owwwewwwwewwwo.",
+    "owwwwewwwwewwwwo",
+    "owwppwwmmwwppwwo",
+    "owwwwwwwwwwwwwso",
+    "oswwwwwwwwwwwsso",
+    "ossswwwwwwwwssso",
+    ".oossssssssssoo.",
+    "...oooooooooo..."
+  ],
+  "child": [
+    "........",
+    "..oooo..",
+    ".owwwwo.",
+    "owewwewo",
+    "opwwwwpo",
+    ".osssso.",
+    "..oooo.."
+  ]
+}

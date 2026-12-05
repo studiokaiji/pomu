@@ -1,0 +1,46 @@
+{
+  "id": "hamster",
+  "name": {
+    "ja": "ハムスター",
+    "en": "Hamster"
+  },
+  "palette": {
+    "o": "#4a3b3b",
+    "g": "#b9b6c4",
+    "G": "#7d7a8c",
+    "w": "#fffaf0",
+    "s": "#e6dccd",
+    "i": "#ffb3c1",
+    "e": "#1f1a1f",
+    "n": "#ff8fa6",
+    "p": "#ffc2cf",
+    "m": "#7a4b4b",
+    "k": "#4a3a2a",
+    "K": "#efe4c8"
+  },
+  "main": [
+    "...oo......oo...",
+    "..oiio....oiio..",
+    "..oigoooooogio..",
+    ".ogggggGGgggggo.",
+    "oggggggGGggggggo",
+    "ogggewwwwwwegggo",
+    "owwwewwnnwwewwwo",
+    "owppwwwwwwwwppwo",
+    "owwwwwwwwwwwwwwo",
+    "owwwwwwwwwwwwwso",
+    "oswwwwnKKnwwwsso",
+    ".osswwwkkwwwsso.",
+    "..oossssssssoo..",
+    "....oooooooo...."
+  ],
+  "child": [
+    ".oo..oo.",
+    "oiggggio",
+    "oggggggo",
+    "owewwewo",
+    "opwnnwpo",
+    ".osssso.",
+    "..oooo.."
+  ]
+}

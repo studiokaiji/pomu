@@ -1,0 +1,47 @@
+{
+  "id": "ghost",
+  "name": {
+    "ja": "おばけ",
+    "en": "Ghost"
+  },
+  "palette": {
+    "o": "#4b4370",
+    "w": "#f6f3ff",
+    "s": "#d7d0ef",
+    "h": "#ffffff",
+    "c": "#8fb4ff",
+    "C": "#5677d9",
+    "P": "#fff1a0",
+    "e": "#2e2950",
+    "p": "#ffb0c8",
+    "m": "#6a4a7a"
+  },
+  "main": [
+    "......oPPo......",
+    ".....occcco.....",
+    "....occCCcco....",
+    "...oCCCCCCCCo...",
+    "..owwwwwwwwwwo..",
+    ".owhwwwwwwwwwwo.",
+    ".owwwwwwwwwwwwo.",
+    "owwwwewwwwewwwwo",
+    "owwwwewwwwewwwwo",
+    "owwppwwmmwwppwwo",
+    "owwwwwwwwwwwwwso",
+    "oswwwwwwwwwwwsso",
+    "osswwwwwwwwwssso",
+    "osssssssssssssso",
+    "ossoossoossoosso",
+    ".oo..oo..oo..oo."
+  ],
+  "child": [
+    "..oooo..",
+    ".owwwwo.",
+    "owewwewo",
+    "owpwwpwo",
+    "owwwwwwo",
+    "osssssso",
+    "ossoosso",
+    ".oo..oo."
+  ]
+}

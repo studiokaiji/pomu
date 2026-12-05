@@ -1,0 +1,45 @@
+{
+  "id": "cat",
+  "name": {
+    "ja": "ねこ",
+    "en": "Cat"
+  },
+  "palette": {
+    "o": "#3f3a4a",
+    "w": "#fbf8f4",
+    "s": "#e4ddd6",
+    "g": "#8e8fa3",
+    "G": "#6c6d82",
+    "i": "#ffb3c1",
+    "e": "#25222c",
+    "n": "#ff8fa6",
+    "p": "#ffc2cf",
+    "m": "#5a4a5a"
+  },
+  "main": [
+    "................",
+    "..o..........o..",
+    ".ogo........ogo.",
+    ".oigo......ogio.",
+    ".ogggoooooowwwo.",
+    "ogGgGgwwwwwwwwwo",
+    "oggggwwwwwwwwwwo",
+    "owwwewwwwwwewwwo",
+    "owwwewwnnwwewwwo",
+    "owppwwmwwmwwppwo",
+    "oswwwwwwwwwwwwso",
+    "osswwwwwwwwwwsso",
+    "osssswoowwoossso",
+    ".oooooooooooooo."
+  ],
+  "child": [
+    "........",
+    "o......o",
+    "ogo..owo",
+    "ogggwwwo",
+    "owewwewo",
+    "opwnnwpo",
+    ".osssso.",
+    "..oooo.."
+  ]
+}

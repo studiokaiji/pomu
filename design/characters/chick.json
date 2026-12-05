@@ -1,0 +1,46 @@
+{
+  "id": "chick",
+  "name": {
+    "ja": "ひよこ",
+    "en": "Chick"
+  },
+  "palette": {
+    "o": "#6b4a1f",
+    "y": "#ffe066",
+    "Y": "#f5c542",
+    "s": "#e8b830",
+    "h": "#fff6c2",
+    "e": "#2b1f14",
+    "B": "#ff9a3c",
+    "b": "#d9701c",
+    "p": "#ffb0a0",
+    "F": "#ff9a3c"
+  },
+  "main": [
+    "........oo......",
+    ".......oyo......",
+    ".....oooyooo....",
+    "...ooyyyyyyyoo..",
+    "..oyyyyyyyyyyo..",
+    ".oyhyyyyyyyyyyo.",
+    ".oyyyeyyyyeyyyo.",
+    "oyyyyeyBByeyyyyo",
+    "oyppyyybbyyyppyo",
+    "oyYyyyyyyyyyyYyo",
+    "oyYYyyyyyyyyYYso",
+    ".osyyyyyyyyyyso.",
+    "..ossyyyyyysso..",
+    "....oooooooo....",
+    ".....FF..FF....."
+  ],
+  "child": [
+    "...o....",
+    "..oooo..",
+    ".oyyyyo.",
+    "oyeyyeyo",
+    "oyyBByyo",
+    ".osyyso.",
+    "..oooo..",
+    "..F..F.."
+  ]
+}

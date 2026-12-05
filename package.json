@@ -1,0 +1,26 @@
+{
+  "name": "pomu",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A pixel buddy that lives in your terminal and watches your Claude Code agents.",
+  "type": "module",
+  "bin": {
+    "pomu": "./src/cli.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/cli.ts",
+    "dump": "node src/cli.ts dump",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "tui": "0.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

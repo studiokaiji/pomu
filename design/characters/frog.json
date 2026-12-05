@@ -1,0 +1,45 @@
+{
+  "id": "frog",
+  "name": {
+    "ja": "カエル",
+    "en": "Frog"
+  },
+  "palette": {
+    "o": "#24452a",
+    "g": "#7fd36b",
+    "s": "#5bb04f",
+    "W": "#ffffff",
+    "e": "#1d2a1f",
+    "E": "#ffffff",
+    "l": "#e9f7c8",
+    "p": "#ffb3b3",
+    "m": "#24452a",
+    "k": "#5f9a68",
+    "K": "#a9c7a8"
+  },
+  "main": [
+    "..oooo....oooo..",
+    ".oWWWWo..oWWWWo.",
+    "oWWWeWWooWWeWWWo",
+    "oWWWeWWggWWeWWWo",
+    "ogWWWWggggWWWWgo",
+    "oggggggggggggggo",
+    "ogppggggggggppgo",
+    "oggggmggggmggggo",
+    "ogggggmmmmgggggo",
+    "ogllllllllllllgo",
+    "osgllllllllllgso",
+    ".osgllllllllgso.",
+    "oggo.oooooo.oggo",
+    ".oo..........oo."
+  ],
+  "child": [
+    "........",
+    "..ooo...",
+    ".okkko..",
+    "okEkkkoo",
+    "okkkkkko",
+    ".okkkoko",
+    "..ooo.o."
+  ]
+}
