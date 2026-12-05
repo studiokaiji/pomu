@@ -12,9 +12,11 @@
 | 3 | キャラの描画とアニメーション | `feat/sprites` | 完了 | — | ◯ |
 | 4 | Hit & Blow のルールと CPU | `feat/hit-and-blow-core` | 完了 | — | ◯ |
 | 5 | Hit & Blow の欄（見守りの横に開く） | `feat/hit-and-blow-panel` | 完了 | 2, 4 | |
-| 6 | キャラの帯を見守り画面に組み込む | `feat/mascot-stage` | 未着手 | 2, 3 | |
+| 6 | キャラの帯を見守り画面に組み込む | `feat/mascot-stage` | 作業中 | 2, 3 | |
 | 7 | 設定ファイルと多言語（ja／en） | `feat/config-i18n` | 未着手 | 2 | |
 | 8 | ユーザー定義キャラ（`pomu chara`） | `feat/custom-characters` | 未着手 | 3 | |
+| 9 | マインスイーパーのルール | `feat/minesweeper-core` | 作業中 | — | ◯ |
+| 10 | マインスイーパーの欄 | `feat/minesweeper-panel` | 未着手 | 5, 6, 9 | |
 
 ## 各タスクの完了条件
 
@@ -26,3 +28,5 @@
 6. **キャラの帯を組み込む**：見守り画面の上にキャラの帯を出す。`c` と `--plain` で表示を切り替え、入力待ちでキャラが「？」で呼ぶ
 7. **設定ファイルと多言語**：`~/.config/pomu/config.json`、`--lang`、`LANG` からの判定。最後に使ったキャラと表示の設定を覚える（`--lang` と `LANG` からの判定はタスク 2 で済み）
 8. **ユーザー定義キャラ**：`~/.config/pomu/characters/*.json` を読み込む。`pomu chara list`、`new`、`preview`
+9. **マインスイーパーのルール**：盤を作る（最初の 1 手は安全）、開く・旗・まとめて開く、勝ち負け。画面なしで、テストで確かめられる
+10. **マインスイーパーの欄**：`g` の欄で Hit & Blow と選べる。矢印・`space`・`f` とマウスで遊べる。欄を開いている間は矢印がゲームに行き、`tab` で一覧と行き来する
