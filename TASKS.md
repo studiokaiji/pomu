@@ -8,9 +8,9 @@
 | # | タスク | ブランチ | 状態 | 依存 | 並列 |
 |---|---|---|---|---|---|
 | 1 | ログを読んで状態を組み立てる | （初回コミット） | 完了 | — | — |
-| 2 | 見守りの一覧画面 | `feat/monitor-screen` | レビュー待ち | 1 | |
-| 3 | キャラの描画とアニメーション | `feat/sprites` | レビュー待ち | — | ◯ |
-| 4 | Hit & Blow のルールと CPU | `feat/hit-and-blow-core` | レビュー待ち | — | ◯ |
+| 2 | 見守りの一覧画面 | `feat/monitor-screen` | 完了 | 1 | |
+| 3 | キャラの描画とアニメーション | `feat/sprites` | 完了 | — | ◯ |
+| 4 | Hit & Blow のルールと CPU | `feat/hit-and-blow-core` | 完了 | — | ◯ |
 | 5 | Hit & Blow の欄（見守りの横に開く） | `feat/hit-and-blow-panel` | 未着手 | 2, 4 | |
 | 6 | キャラの帯を見守り画面に組み込む | `feat/mascot-stage` | 未着手 | 2, 3 | |
 | 7 | 設定ファイルと多言語（ja／en） | `feat/config-i18n` | 未着手 | 2 | |
