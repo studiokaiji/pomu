@@ -104,7 +104,12 @@ function checkPalette(value: unknown, problems: string[]): Map<string, number> {
 }
 
 /** A part's rows as pixel keys, or null when it can't be read at all. */
-function checkRows(part: CharacterPart, value: unknown, palette: Map<string, number>, problems: string[]): string[][] | null {
+function checkRows(
+  part: CharacterPart,
+  value: unknown,
+  palette: Map<string, number>,
+  problems: string[],
+): string[][] | null {
   if (!Array.isArray(value) || value.length === 0) {
     problems.push(`${part} must be a non-empty array of strings, one per row`)
     return null
@@ -197,7 +202,9 @@ export function parseCharacter(value: unknown, source?: string): Character {
 
   let id = ""
   if (typeof value.id !== "string") problems.push("id must be a string")
-  else if (!ID.test(value.id)) problems.push(`id ${quote(value.id)} must be 1 to 32 of a-z, 0-9, "-" and "_", starting with a letter or digit`)
+  else if (!ID.test(value.id)) {
+    problems.push(`id ${quote(value.id)} must be 1 to 32 of a-z, 0-9, "-" and "_", starting with a letter or digit`)
+  }
   else id = value.id
 
   const name = checkName(value.name, problems)

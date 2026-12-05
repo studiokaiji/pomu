@@ -98,7 +98,14 @@ export function drawArt(canvas: Canvas, art: PixelArt, x: number, y: number, pos
 }
 
 /** Draws a character's `main` or `child` art; see `drawArt`. */
-export function drawCharacter(canvas: Canvas, character: Character, part: CharacterPart, x: number, y: number, pose: Pose = STILL): void {
+export function drawCharacter(
+  canvas: Canvas,
+  character: Character,
+  part: CharacterPart,
+  x: number,
+  y: number,
+  pose: Pose = STILL,
+): void {
   drawArt(canvas, character[part], x, y, pose)
 }
 

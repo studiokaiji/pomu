@@ -28,7 +28,9 @@ function canvasOf(columns = 40, rows = 20): Canvas {
 /** Every pixel set on a canvas, as "x,y". */
 function setPixels(canvas: Canvas): Set<string> {
   const set = new Set<string>()
-  for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) if (canvas.get(x, y) >= 0) set.add(`${x},${y}`)
+  for (let y = 0; y < canvas.height; y++) {
+    for (let x = 0; x < canvas.width; x++) if (canvas.get(x, y) >= 0) set.add(`${x},${y}`)
+  }
   return set
 }
 

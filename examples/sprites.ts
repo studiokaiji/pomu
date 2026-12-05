@@ -2,7 +2,15 @@
 // `node examples/sprites.ts`: ←→ switch character, ↑↓ change the main's status, q quits.
 
 import { createCanvas, drawCanvas, runApp, text, type AppOptions } from "tui"
-import { drawCharacter, footprintOf, loadBuiltinCharacters, poseAt, seedOf, type Character, type SpriteStatus } from "../src/sprite/index.ts"
+import {
+  drawCharacter,
+  footprintOf,
+  loadBuiltinCharacters,
+  poseAt,
+  seedOf,
+  type Character,
+  type SpriteStatus,
+} from "../src/sprite/index.ts"
 
 const MAIN_STATUSES: SpriteStatus[] = ["waiting", "running", "thinking", "done", "idle"]
 const CHILD_STATUSES: SpriteStatus[] = ["running", "thinking", "done"]
@@ -33,7 +41,8 @@ export function createDemo(characters: Character[], quit: () => void): AppOption
 
       const labelRow = STAGE_TOP + stageRows + 1
       let left = 1
-      drawCharacter(canvas, character, "main", left - main.x, ground - character.main.height, poseAt(status, frame.time, seedOf(`${character.id}:main`)))
+      const mainPose = poseAt(status, frame.time, seedOf(`${character.id}:main`))
+      drawCharacter(canvas, character, "main", left - main.x, ground - character.main.height, mainPose)
       text(frame, left, labelRow, `main: ${status}`)
       left += main.width + GAP
       CHILD_STATUSES.forEach((childStatus, i) => {
