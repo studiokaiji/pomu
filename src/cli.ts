@@ -4,6 +4,7 @@ import { formatSessions } from "./dump.ts"
 import { langFromEnv, type Lang } from "./i18n.ts"
 import { createSessionWatcher } from "./log/sessions.ts"
 import { runMonitor } from "./monitor/screen.ts"
+import { loadBuiltinCharacters } from "./sprite/index.ts"
 
 const HELP = `pomu — a pixel buddy that watches your Claude Code agents
 
@@ -11,7 +12,8 @@ Usage
   pomu [--active <minutes>] [--root <dir>] [--lang ja|en]
   pomu dump [--follow] [--active <minutes>] [--root <dir>]
 
-  (no command)  Watch the active sessions on a full screen: ↑↓ select, enter details, q quit
+  (no command)  Watch the active sessions on a full screen: ↑↓ select, enter details,
+                g play Hit & Blow, q quit
   dump          Print the active sessions and their agents as text
   --follow      Keep printing every second (Ctrl+C to stop)
   --active      How recently a session must have changed to count as active (default 5)
@@ -54,9 +56,18 @@ if (command === undefined) {
     console.error("pomu needs a terminal. Try `pomu dump` to print the sessions as text.")
     process.exit(1)
   }
-  runMonitor({ poll: () => watcher.poll(), lang })
+  runMonitor({ poll: () => watcher.poll(), lang, opponent: opponentName(lang) })
 } else {
   dump()
+}
+
+/** Your Hit & Blow opponent: Mochi, until you can pick a character. */
+function opponentName(lang: Lang): string {
+  try {
+    return loadBuiltinCharacters().find((character) => character.id === "mochi")?.name[lang] ?? "pomu"
+  } catch {
+    return "pomu"
+  }
 }
 
 function dump() {

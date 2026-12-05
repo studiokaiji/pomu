@@ -1,13 +1,17 @@
 // The monitor screen: every active session and its agents, updated every second. ↑↓ selects an
 // agent, enter opens its recent tools below the list, and an agent that starts waiting for the
-// person rings the bell.
+// person rings the bell. `g` opens a game of Hit & Blow beside the list, or below it when the
+// screen is narrow; the list keeps updating while you play.
 
 import { drawBox, paint, runApp, text, truncate, widthOf, type Frame, type Key, type Rect, type StyleInput } from "tui"
 import { clock, duration, timeOfDay } from "../format.ts"
+import { createPlay, digitsIn, type PlayInput, type PlayOptions } from "../game/play.ts"
 import { messages, type Lang, type Messages } from "../i18n.ts"
 import { elapsedOf, type AgentStatus, type AgentView, type ToolCall } from "../log/agent.ts"
 import type { SessionView } from "../log/sessions.ts"
 import { toolLabel } from "../log/tools.ts"
+import { MUTED, put, putRight } from "./draw.ts"
+import { drawGame } from "./game-panel.ts"
 import {
   moveSelection,
   newlyWaiting,
@@ -32,8 +36,11 @@ const TONE: Record<AgentStatus, StyleInput> = {
   done: { fg: 4 },
 }
 
-const MUTED: StyleInput = { dim: true }
 const SELECTED: StyleInput = { inverse: true }
+
+/** The game goes beside the list from this many columns, and below it on narrower screens. */
+const SIDE_BY_SIDE = 100
+const GAME_COLUMNS = 36
 
 export interface MonitorOptions {
   /** The active sessions now. */
@@ -44,6 +51,10 @@ export interface MonitorOptions {
   bell?: () => void
   /** Called on `q`. */
   quit?: () => void
+  /** Who you play Hit & Blow against: the character's name. */
+  opponent?: string
+  /** The game's random source and clock, for tests. */
+  game?: PlayOptions
 }
 
 interface Columns {
@@ -61,20 +72,6 @@ function columnsFor(width: number): Columns {
     elapsed: width >= 44 ? 9 : 0,
     count: width >= 64 ? 5 : 0,
   }
-}
-
-/** Writes `value` cut to `width` columns; returns the column after it. */
-function put(frame: Frame, x: number, y: number, width: number, value: string, style: StyleInput): number {
-  if (width <= 0) return x
-  const cut = truncate(value, width)
-  text(frame, x, y, cut, style)
-  return x + widthOf(cut)
-}
-
-function putRight(frame: Frame, right: number, y: number, width: number, value: string, style: StyleInput) {
-  if (width <= 0) return
-  const cut = truncate(value, width)
-  text(frame, right - widthOf(cut), y, cut, style)
 }
 
 function spinner(now: number): string {
@@ -103,6 +100,9 @@ export function createMonitor(options: MonitorOptions) {
   let statuses: Statuses | null = null
   let detail = false
   let scroll = 0
+  let gameOpen = false
+  const play = createPlay({ now, ...options.game })
+  const opponent = options.opponent ?? "pomu"
 
   function refresh() {
     let polled: SessionView[]
@@ -223,16 +223,46 @@ export function createMonitor(options: MonitorOptions) {
     }
   }
 
+  function footerKeys(): [string, string][] {
+    if (!gameOpen) {
+      return detail
+        ? [["↑↓", m.keys.select], ["esc", m.keys.close], ["g", m.keys.game], ["q", m.keys.quit]]
+        : [["↑↓", m.keys.select], ["enter", m.keys.details], ["g", m.keys.game], ["q", m.keys.quit]]
+    }
+    const game = play.view()
+    const rest: [string, string][] = [["g", m.keys.close], ["↑↓", m.keys.select], ["q", m.keys.quit]]
+    if (game.phase === "mode") return [["←→", m.keys.choose], ["enter", m.keys.decide], ...rest]
+    if (game.phase === "play" && game.game.winner) return [["enter", m.keys.again], ...rest]
+    if (game.phase === "play" && game.thinking) return rest
+    return [["0-9", game.phase === "secret" ? m.game.number : m.keys.guess], ["enter", m.keys.decide], ...rest]
+  }
+
   function drawFooter(frame: Frame, y: number) {
-    const keys: [string, string][] = detail
-      ? [["↑↓", m.keys.select], ["esc", m.keys.close], ["q", m.keys.quit]]
-      : [["↑↓", m.keys.select], ["enter", m.keys.details], ["q", m.keys.quit]]
+    const keys = footerKeys()
     let x = 1
     for (const [key, label] of keys) {
       x = put(frame, x, y, frame.rect.columns - x, key, { bold: true })
       x = put(frame, x + 1, y, frame.rect.columns - x - 1, label, MUTED)
       x += 2
     }
+  }
+
+  /** Draws the game beside or below the list, and returns where the list goes. */
+  function drawGamePanel(frame: Frame, box: Rect, content: Rect, time: number): Rect {
+    if (box.columns >= SIDE_BY_SIDE) {
+      const line = box.x + box.columns - 2 - GAME_COLUMNS
+      text(frame, line, box.y, "┬", MUTED)
+      for (let y = box.y + 1; y < box.y + box.rows - 1; y++) text(frame, line, y, "│", MUTED)
+      text(frame, line, box.y + box.rows - 1, "┴", MUTED)
+      drawGame(frame, { x: line + 2, y: content.y, columns: GAME_COLUMNS - 2, rows: content.rows }, play.view(), m, opponent, spinner(time))
+      return { ...content, columns: line - 1 - content.x }
+    }
+    const gameRows = Math.min(Math.max(10, Math.floor(content.rows / 2)), Math.max(1, content.rows - 3))
+    const listRows = content.rows - gameRows
+    const ruleY = content.y + listRows
+    text(frame, box.x, ruleY, `├${"─".repeat(Math.max(0, box.columns - 2))}┤`, MUTED)
+    drawGame(frame, { ...content, y: ruleY + 1, rows: gameRows - 1 }, play.view(), m, opponent, spinner(time))
+    return { ...content, rows: listRows }
   }
 
   function view(frame: Frame) {
@@ -250,7 +280,8 @@ export function createMonitor(options: MonitorOptions) {
     const count = ` ${m.sessions(sessions.length, agents)} `
     if (widthOf(count) + 12 < columns) text(frame, columns - 2 - widthOf(count), 0, count, MUTED)
 
-    const content: Rect = { x: inner.x + 1, y: inner.y, columns: inner.columns - 2, rows: inner.rows }
+    let content: Rect = { x: inner.x + 1, y: inner.y, columns: inner.columns - 2, rows: inner.rows }
+    if (gameOpen) content = drawGamePanel(frame, box, content, time)
     const agent = detail ? selected() : null
     if (agent) {
       const paneRows = Math.max(3, Math.min(14, Math.floor(content.rows * 0.45)))
@@ -263,7 +294,32 @@ export function createMonitor(options: MonitorOptions) {
     drawFooter(frame, height - 1)
   }
 
+  function gameInput(key: Key): PlayInput | null {
+    if (key.name === "enter") return { kind: "enter" }
+    if (key.name === "backspace") return { kind: "backspace" }
+    if (key.name === "left") return { kind: "left" }
+    if (key.name === "right") return { kind: "right" }
+    if ((key.name === "char" || key.name === "paste") && digitsIn(key.text)) return { kind: "digits", text: key.text }
+    return null
+  }
+
   function keys(key: Key): boolean {
+    if (key.name === "char" && key.text === "g" && !key.ctrl && !key.alt) {
+      gameOpen = !gameOpen
+      if (gameOpen) detail = false
+      return true
+    }
+    if (gameOpen) {
+      if (key.name === "escape") {
+        gameOpen = false
+        return true
+      }
+      const input = gameInput(key)
+      if (input) {
+        play.input(input)
+        return true
+      }
+    }
     if (key.name === "up" || (key.name === "char" && key.text === "k")) {
       selection = moveSelection(rows, selection, -1)
       return true
@@ -299,12 +355,20 @@ export function createMonitor(options: MonitorOptions) {
     refresh,
     view,
     keys,
-    /** Whether a spinner is turning on screen, so it's worth drawing between polls. */
-    spinning: () => sessions.some((session) => [session.main, ...session.subagents].some((agent) => agent.status === "running")),
+    /**
+     * Moves the game on and says whether anything on screen moves between polls: a spinner, or
+     * the CPU thinking. True when it's worth drawing again.
+     */
+    tick(): boolean {
+      const moved = play.tick()
+      const thinking = gameOpen && play.thinking()
+      const running = sessions.some((session) => [session.main, ...session.subagents].some((agent) => agent.status === "running"))
+      return moved || thinking || running
+    },
   }
 }
 
-export function runMonitor(options: { poll: () => SessionView[]; lang: Lang }) {
+export function runMonitor(options: { poll: () => SessionView[]; lang: Lang; opponent?: string }) {
   const monitor = createMonitor({
     ...options,
     bell: () => process.stdout.write("\x07"),
@@ -317,6 +381,6 @@ export function runMonitor(options: { poll: () => SessionView[]; lang: Lang }) {
     app.redraw()
   }, 1000)
   setInterval(() => {
-    if (monitor.spinning()) app.redraw()
+    if (monitor.tick()) app.redraw()
   }, SPIN_MS)
 }
