@@ -4,6 +4,7 @@ import { createTestApp } from "tui"
 import type { AgentView } from "../src/log/agent.ts"
 import type { SessionView } from "../src/log/sessions.ts"
 import { moveSelection, newlyWaiting, orderSessions, rowsOf, settleSelection, statusesOf } from "../src/monitor/model.ts"
+import { mulberry32 } from "../src/game/random.ts"
 import { createMonitor } from "../src/monitor/screen.ts"
 import { ms } from "./fixtures.ts"
 
@@ -70,22 +71,32 @@ test("only a change to waiting counts as newly waiting", () => {
   assert.equal(newlyWaiting(before, after), 1)
 })
 
-function monitorApp(initial: SessionView[], lang: "ja" | "en" = "ja") {
+function monitorApp(initial: SessionView[], lang: "ja" | "en" = "ja", columns = 90) {
   let current = initial
+  let time = ms(90)
   const calls = { bell: 0, quit: 0 }
   const monitor = createMonitor({
     poll: () => current,
     lang,
-    now: () => ms(90),
+    now: () => time,
     bell: () => calls.bell++,
     quit: () => calls.quit++,
+    opponent: "おもち",
+    game: { random: mulberry32(1), thinkMs: 1000 },
   })
   monitor.refresh()
-  const app = createTestApp({ columns: 90, rows: 16, view: monitor.view, keys: monitor.keys })
+  const app = createTestApp({ columns, rows: 20, view: monitor.view, keys: monitor.keys })
   app.settle()
   return {
     app,
     calls,
+    /** Moves the clock on, lets the game take its turn, and draws. */
+    wait(msLater: number) {
+      time += msLater
+      monitor.tick()
+      app.frame.redraw()
+      app.settle()
+    },
     update(next: SessionView[]) {
       current = next
       monitor.refresh()
@@ -119,7 +130,7 @@ test("the screen lists each agent with its tool, time, and count", () => {
   assert.match(screen[line(screen, "Fix CI")]!, /▾ Fix CI {2}app/)
   assert.match(screen[line(screen, "main")]!, /main +Bash +Run tests +01:30 +3/)
   assert.match(screen[line(screen, "Look around")]!, /└ ✓ Look around +完了/)
-  assert.match(screen.at(-1)!, /↑↓ 選択 {2}enter 詳細 {2}q 終了/)
+  assert.match(screen.at(-1)!, /↑↓ 選択 {2}enter 詳細 {2}g ゲーム {2}q 終了/)
 })
 
 test("an agent waiting for the person stands out and rings the bell once", () => {
@@ -171,14 +182,67 @@ test("no sessions, in English", () => {
   const screen = app.screen()
   assert.match(screen[0]!, /0 sessions · 0 agents/)
   assert.notEqual(line(screen, "No active sessions"), -1)
-  assert.match(screen.at(-1)!, /enter details {2}q quit/)
+  assert.match(screen.at(-1)!, /enter details {2}g game {2}q quit/)
 })
 
 test("a long list scrolls to keep the selection in view", () => {
-  const many = Array.from({ length: 8 }, (_, index) => session(`s${index}`, { startedAt: ms(100 - index) }))
+  const many = Array.from({ length: 12 }, (_, index) => session(`s${index}`, { startedAt: ms(100 - index) }))
   const { app } = monitorApp(many)
-  for (let step = 0; step < 7; step++) app.press("down")
+  for (let step = 0; step < 11; step++) app.press("down")
   const screen = app.screen()
-  assert.notEqual(line(screen, "▾ s7"), -1)
+  assert.notEqual(line(screen, "▾ s11"), -1)
   assert.equal(line(screen, "▾ s0"), -1)
+})
+
+test("g opens Hit & Blow beside the list on a wide screen; the list keeps working", () => {
+  const { app } = monitorApp(busy(), "ja", 120)
+  app.press("g")
+  let screen = app.screen()
+  const title = line(screen, "Hit & Blow")
+  assert.equal(title, line(screen, "Fix CI"), "the game sits beside the list, on the same rows")
+  assert.match(screen[title]!, /│ Hit & Blow {2}vs おもち/)
+  assert.notEqual(line(screen, "モードを選んでください"), -1)
+  assert.match(screen.at(-1)!, /←→ 選ぶ {2}enter 決定 {2}g 閉じる/)
+
+  // enter is the game's now, not the details'; ↑↓ still move the list.
+  app.press("enter")
+  app.press("down")
+  screen = app.screen()
+  assert.equal(line(screen, "ツールの履歴"), -1)
+  assert.notEqual(line(screen, "あなたの数字を決めてください"), -1)
+  assert.equal(app.cell(4, line(screen, "Look around")).inverse, true)
+
+  // g closes it, and opening it again picks up where it was.
+  app.type("48")
+  app.press("g")
+  assert.equal(line(app.screen(), "Hit & Blow"), -1)
+  app.press("g")
+  assert.match(app.screen()[line(app.screen(), "数字 ›")]!, /数字 › 48__/)
+  app.press("escape")
+  assert.equal(line(app.screen(), "Hit & Blow"), -1)
+})
+
+test("a game played on a narrow screen, below the list", () => {
+  const { app, wait } = monitorApp(busy(), "ja", 80)
+  app.press("g")
+  const screen = app.screen()
+  assert.ok(line(screen, "Hit & Blow") > line(screen, "Look around"), "the game goes below the list")
+  app.press("enter")
+  app.type("４８２１")
+  app.press("enter")
+  for (let turn = 0; turn < 30; turn++) {
+    const now = app.screen()
+    if (line(now, "勝ち") !== -1) break
+    if (line(now, "考え中") !== -1) {
+      assert.match(now[line(now, "考え中")]!, /おもちが考え中… {2}のこり \d+ 通り/)
+      wait(1000)
+    } else {
+      app.type("0123")
+      app.press("enter")
+    }
+  }
+  const over = app.screen()
+  assert.notEqual(line(over, "おもちの勝ち"), -1)
+  assert.match(over[line(over, "あなたの数字")]!, /あなたの数字 {2}4821/)
+  assert.match(over.at(-1)!, /enter もう一回/)
 })
