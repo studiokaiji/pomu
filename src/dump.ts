@@ -1,6 +1,7 @@
 // `pomu dump`: the active sessions as plain text, to check what pomu reads before there's a screen.
 
 import { truncate, widthOf } from "tui"
+import { clock } from "./format.ts"
 import { elapsedOf, type AgentStatus, type AgentView } from "./log/agent.ts"
 import type { SessionView } from "./log/sessions.ts"
 import { toolLabel } from "./log/tools.ts"
@@ -11,14 +12,6 @@ const COLOR: Record<AgentStatus, number> = { running: 32, thinking: 33, waiting:
 function pad(text: string, width: number): string {
   const cut = truncate(text, width)
   return cut + " ".repeat(Math.max(0, width - widthOf(cut)))
-}
-
-export function clock(ms: number): string {
-  const total = Math.floor(ms / 1000)
-  const hours = Math.floor(total / 3600)
-  const minutes = String(Math.floor((total % 3600) / 60)).padStart(2, "0")
-  const seconds = String(total % 60).padStart(2, "0")
-  return hours > 0 ? `${hours}:${minutes}:${seconds}` : `${minutes}:${seconds}`
 }
 
 function activity(agent: AgentView): [string, string] {
