@@ -26,7 +26,7 @@ export interface Cpu {
 }
 
 /** How often the easy CPU guesses any untried code instead of one that fits. */
-const EASY_WANDER = 0.3
+const EASY_WANDER = 0.5
 
 function sameScore(a: Score, b: Score): boolean {
   return a.hit === b.hit && a.blow === b.blow
