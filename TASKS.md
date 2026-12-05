@@ -15,7 +15,7 @@
 | 6 | キャラの帯を見守り画面に組み込む | `feat/mascot-stage` | レビュー待ち | 2, 3 | |
 | 7 | 設定ファイルと多言語（ja／en） | `feat/config-i18n` | 未着手 | 2 | |
 | 8 | ユーザー定義キャラ（`pomu chara`） | `feat/custom-characters` | 未着手 | 3 | |
-| 9 | マインスイーパーのルール | `feat/minesweeper-core` | 作業中 | — | ◯ |
+| 9 | マインスイーパーのルール | `feat/minesweeper-core` | レビュー待ち | — | ◯ |
 | 10 | マインスイーパーの欄 | `feat/minesweeper-panel` | 未着手 | 5, 6, 9 | |
 
 ## 各タスクの完了条件
