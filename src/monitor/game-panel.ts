@@ -6,6 +6,7 @@ import type { InvalidReason } from "../game/code.ts"
 import type { Attempt } from "../game/game.ts"
 import { MODES, type Mode, type PlayView } from "../game/play.ts"
 import type { Messages } from "../i18n.ts"
+import type { SpriteStatus } from "../sprite/index.ts"
 import { MUTED, put } from "./draw.ts"
 
 const ERROR: StyleInput = { fg: 1 }
@@ -81,10 +82,44 @@ function drawPlay(frame: Frame, area: Rect, view: Extract<PlayView, { phase: "pl
   put(frame, area.x, bottom + 2, area.columns, `${m.game.yourNumber}  ${game.playerSecret}`, MUTED)
 }
 
-export function drawGame(frame: Frame, area: Rect, view: PlayView, m: Messages, opponent: string, spinner: string) {
-  const at = put(frame, area.x, area.y, area.columns, "Hit & Blow", { bold: true })
-  put(frame, at + 2, area.y, area.x + area.columns - at - 2, m.game.vs(opponent), MUTED)
-  if (view.phase === "mode") drawModes(frame, area, view.mode, m)
-  else if (view.phase === "secret") drawSecret(frame, area, view, m, opponent)
-  else drawPlay(frame, area, view, m, opponent, spinner)
+/** Your opponent, drawn by the screen: how big it is, and how to draw it in a pose. */
+export interface Mascot {
+  columns: number
+  rows: number
+  draw: (x: number, y: number, status: SpriteStatus) => void
+}
+
+/** How the opponent looks: thinking while it thinks, hopping when it wins. */
+function moodOf(view: PlayView): SpriteStatus {
+  if (view.phase !== "play") return "idle"
+  if (view.game.winner === "cpu") return "running"
+  if (view.game.winner === "player") return "done"
+  return view.thinking ? "thinking" : "idle"
+}
+
+export function drawGame(
+  frame: Frame,
+  area: Rect,
+  view: PlayView,
+  m: Messages,
+  opponent: string,
+  spinner: string,
+  mascot?: Mascot,
+) {
+  let body = area
+  if (mascot && area.rows >= 16) {
+    // The opponent at the top left, with the title beside it; the rest moves down.
+    mascot.draw(area.x, area.y, moodOf(view))
+    const x = area.x + mascot.columns + 1
+    put(frame, x, area.y + 2, area.x + area.columns - x, "Hit & Blow", { bold: true })
+    put(frame, x, area.y + 3, area.x + area.columns - x, m.game.vs(opponent), MUTED)
+    const shift = mascot.rows - 1
+    body = { ...area, y: area.y + shift, rows: area.rows - shift }
+  } else {
+    const at = put(frame, area.x, area.y, area.columns, "Hit & Blow", { bold: true })
+    put(frame, at + 2, area.y, area.x + area.columns - at - 2, m.game.vs(opponent), MUTED)
+  }
+  if (view.phase === "mode") drawModes(frame, body, view.mode, m)
+  else if (view.phase === "secret") drawSecret(frame, body, view, m, opponent)
+  else drawPlay(frame, body, view, m, opponent, spinner)
 }
