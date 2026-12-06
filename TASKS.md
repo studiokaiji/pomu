@@ -16,7 +16,7 @@
 | 7 | 設定ファイルと多言語（ja／en） | `feat/config-i18n` | 未着手 | 2 | |
 | 8 | ユーザー定義キャラ（`pomu chara`） | `feat/custom-characters` | 未着手 | 3 | |
 | 9 | マインスイーパーのルール | `feat/minesweeper-core` | 完了 | — | ◯ |
-| 10 | マインスイーパーの欄 | `feat/minesweeper-panel` | レビュー待ち | 5, 6, 9 | |
+| 10 | マインスイーパーの欄 | `feat/minesweeper-panel` | 完了 | 5, 6, 9 | |
 
 ## 各タスクの完了条件
 
