@@ -1,5 +1,5 @@
 // The Hit & Blow panel beside (or below) the agent list: the mode choice, your secret, both sides'
-// guesses, and who won.
+// guesses, and who won. Also the heading every game in the panel shares: the character and a title.
 
 import type { Frame, Rect, StyleInput } from "tui"
 import type { InvalidReason } from "../game/code.ts"
@@ -10,8 +10,8 @@ import type { SpriteStatus } from "../sprite/index.ts"
 import { MUTED, put } from "./draw.ts"
 
 const ERROR: StyleInput = { fg: 1 }
-const WIN: StyleInput = { fg: 2, bold: true }
-const LOSE: StyleInput = { fg: 5, bold: true }
+export const WIN: StyleInput = { fg: 2, bold: true }
+export const LOSE: StyleInput = { fg: 5, bold: true }
 
 function slots(input: string, digits: number): string {
   return input + "_".repeat(Math.max(0, digits - input.length))
@@ -26,14 +26,21 @@ function invalidText(error: InvalidReason | null, digits: number, m: Messages): 
   return error === "length" ? m.game.invalid.length(digits) : m.game.invalid[error]
 }
 
-function drawModes(frame: Frame, area: Rect, mode: Mode, m: Messages) {
+/** Where each mode was drawn, for clicks. */
+export type ModeSpots = { mode: Mode; rect: Rect }[]
+
+function drawModes(frame: Frame, area: Rect, mode: Mode, m: Messages): ModeSpots {
   put(frame, area.x, area.y + 2, area.columns, m.game.chooseMode)
+  const spots: ModeSpots = []
   let x = area.x
   for (const option of ["normal", "easy"] as const) {
     const label = ` ${m.game.modes[option]} ${m.game.modeDigits(MODES[option].digits)} `
     const style: StyleInput = option === mode ? { inverse: true, bold: true } : MUTED
-    x = put(frame, x, area.y + 4, area.x + area.columns - x, label, style) + 2
+    const end = put(frame, x, area.y + 4, area.x + area.columns - x, label, style)
+    spots.push({ mode: option, rect: { x, y: area.y + 4, columns: end - x, rows: 1 } })
+    x = end + 2
   }
+  return spots
 }
 
 function drawSecret(frame: Frame, area: Rect, view: Extract<PlayView, { phase: "secret" }>, m: Messages, opponent: string) {
@@ -89,6 +96,27 @@ export interface Mascot {
   draw: (x: number, y: number, status: SpriteStatus) => void
 }
 
+/** Whether there's room for the character above a game: it takes this many rows. */
+export const MASCOT_ROOM = 16
+
+/**
+ * The title, and a line under it, with the character to their left when there's room; on one line
+ * when there isn't. Returns where the game goes: its first line is `y + 2` either way.
+ */
+export function drawHeading(frame: Frame, area: Rect, title: string, subtitle: string, mood: SpriteStatus, mascot?: Mascot): Rect {
+  if (mascot && area.rows >= MASCOT_ROOM) {
+    mascot.draw(area.x, area.y, mood)
+    const x = area.x + mascot.columns + 1
+    put(frame, x, area.y + 2, area.x + area.columns - x, title, { bold: true })
+    put(frame, x, area.y + 3, area.x + area.columns - x, subtitle, MUTED)
+    const shift = mascot.rows - 1
+    return { ...area, y: area.y + shift, rows: area.rows - shift }
+  }
+  const at = put(frame, area.x, area.y, area.columns, title, { bold: true })
+  put(frame, at + 2, area.y, area.x + area.columns - at - 2, subtitle, MUTED)
+  return area
+}
+
 /** How the opponent looks: thinking while it thinks, hopping when it wins. */
 function moodOf(view: PlayView): SpriteStatus {
   if (view.phase !== "play") return "idle"
@@ -97,7 +125,8 @@ function moodOf(view: PlayView): SpriteStatus {
   return view.thinking ? "thinking" : "idle"
 }
 
-export function drawGame(
+/** Draws a game of Hit & Blow; returns where the modes are while you choose one. */
+export function drawHitAndBlow(
   frame: Frame,
   area: Rect,
   view: PlayView,
@@ -105,21 +134,10 @@ export function drawGame(
   opponent: string,
   spinner: string,
   mascot?: Mascot,
-) {
-  let body = area
-  if (mascot && area.rows >= 16) {
-    // The opponent at the top left, with the title beside it; the rest moves down.
-    mascot.draw(area.x, area.y, moodOf(view))
-    const x = area.x + mascot.columns + 1
-    put(frame, x, area.y + 2, area.x + area.columns - x, "Hit & Blow", { bold: true })
-    put(frame, x, area.y + 3, area.x + area.columns - x, m.game.vs(opponent), MUTED)
-    const shift = mascot.rows - 1
-    body = { ...area, y: area.y + shift, rows: area.rows - shift }
-  } else {
-    const at = put(frame, area.x, area.y, area.columns, "Hit & Blow", { bold: true })
-    put(frame, at + 2, area.y, area.x + area.columns - at - 2, m.game.vs(opponent), MUTED)
-  }
-  if (view.phase === "mode") drawModes(frame, body, view.mode, m)
-  else if (view.phase === "secret") drawSecret(frame, body, view, m, opponent)
+): ModeSpots {
+  const body = drawHeading(frame, area, "Hit & Blow", m.game.vs(opponent), moodOf(view), mascot)
+  if (view.phase === "mode") return drawModes(frame, body, view.mode, m)
+  if (view.phase === "secret") drawSecret(frame, body, view, m, opponent)
   else drawPlay(frame, body, view, m, opponent, spinner)
+  return []
 }

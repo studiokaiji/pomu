@@ -1,19 +1,22 @@
 // The monitor screen: every active session and its agents, updated every second. ↑↓ selects an
 // agent, enter opens its recent tools below the list, and an agent that starts waiting for the
 // person rings the bell. Above the list, the characters act out what each agent is doing (`c`
-// hides them). `g` opens a game of Hit & Blow beside the list, or below it when the screen is
-// narrow; the list keeps updating while you play.
+// hides them). `g` opens the game panel beside the list, or below it when the screen is narrow:
+// Hit & Blow or Minesweeper. While it's open the arrows are the game's, `tab` hands them to the
+// list and back, and the list keeps updating while you play. The mouse works too.
 
-import { drawBox, paint, runApp, text, truncate, widthOf, type Frame, type Key, type Rect, type StyleInput } from "tui"
+import { drawBox, paint, runApp, text, truncate, widthOf, type Frame, type Key, type Mouse, type Rect, type StyleInput } from "tui"
 import { clock, duration, timeOfDay } from "../format.ts"
-import { createPlay, digitsIn, type PlayInput, type PlayOptions } from "../game/play.ts"
+import type { MinesOptions } from "../game/mines-play.ts"
+import type { PlayOptions } from "../game/play.ts"
 import { messages, type Lang, type Messages } from "../i18n.ts"
 import { elapsedOf, type AgentStatus, type AgentView, type ToolCall } from "../log/agent.ts"
 import type { SessionView } from "../log/sessions.ts"
 import { toolLabel } from "../log/tools.ts"
 import type { Character } from "../sprite/index.ts"
 import { MUTED, put, putRight } from "./draw.ts"
-import { drawGame, type Mascot } from "./game-panel.ts"
+import type { Mascot } from "./game-panel.ts"
+import { createGames } from "./games.ts"
 import {
   moveSelection,
   newlyWaiting,
@@ -56,8 +59,10 @@ export interface MonitorOptions {
   quit?: () => void
   /** Who you play Hit & Blow against: the character's name. */
   opponent?: string
-  /** The game's random source and clock, for tests. */
+  /** Hit & Blow's random source and thinking time, for tests. */
   game?: PlayOptions
+  /** Minesweeper's boards, for tests. */
+  mines?: MinesOptions
   /** The character on the stage and in the game; no stage without one. */
   character?: Character
   /** Whether the stage shows at first: true unless `--plain`. */
@@ -98,6 +103,11 @@ function nameOf(agent: AgentView): string {
   return agent.kind === "main" ? "main" : agent.name || agent.type
 }
 
+const isChar = (key: Key, char: string) => key.name === "char" && key.text === char && !key.ctrl && !key.alt
+
+const inside = (rect: Rect, x: number, y: number) =>
+  x >= rect.x && x < rect.x + rect.columns && y >= rect.y && y < rect.y + rect.rows
+
 export function createMonitor(options: MonitorOptions) {
   const m = messages[options.lang]
   const now = options.now ?? Date.now
@@ -108,8 +118,12 @@ export function createMonitor(options: MonitorOptions) {
   let detail = false
   let scroll = 0
   let gameOpen = false
-  const play = createPlay({ now, ...options.game })
-  const opponent = options.opponent ?? "pomu"
+  /** Which side the keys go to while the game is open. */
+  let focus: "game" | "list" = "game"
+  const games = createGames({ m, opponent: options.opponent ?? "pomu", now, hitAndBlow: options.game, mines: options.mines })
+  // Where the last frame put the list and the game, for the mouse.
+  let listRect: Rect | null = null
+  let gameRect: Rect | null = null
   const stage = options.character ? createStage(options.character) : null
   const mascot = options.character ? createMascot(options.character) : null
   let stageOn = options.stage ?? true
@@ -181,6 +195,7 @@ export function createMonitor(options: MonitorOptions) {
   }
 
   function drawList(frame: Frame, area: Rect, time: number) {
+    listRect = rows.length > 0 ? area : null
     if (rows.length === 0) {
       const middle = area.y + Math.floor(area.rows / 2) - 1
       for (const [offset, line, style] of [
@@ -207,10 +222,11 @@ export function createMonitor(options: MonitorOptions) {
   }
 
   function drawDetail(frame: Frame, box: Rect, area: Rect, agent: AgentView, time: number) {
-    // A rule across the box, with what's shown in it.
-    text(frame, box.x, area.y, `├${"─".repeat(Math.max(0, box.columns - 2))}┤`, MUTED)
+    // A rule across the list's side of the box, with what's shown in it.
+    const right = area.x + area.columns + 1
+    text(frame, box.x, area.y, `├${"─".repeat(Math.max(0, right - box.x - 1))}┤`, MUTED)
     const label = agent.kind === "main" ? `${m.details} · main` : `${m.details} · ${nameOf(agent)}${agent.type ? ` (${agent.type})` : ""}`
-    put(frame, box.x + 2, area.y, box.columns - 4, ` ${label} `, { bold: true })
+    put(frame, box.x + 2, area.y, right - box.x - 4, ` ${label} `, { bold: true })
 
     const calls: ToolCall[] = [...(agent.current ? [agent.current] : []), ...[...agent.recent].reverse()]
     const listY = area.y + 1
@@ -239,17 +255,14 @@ export function createMonitor(options: MonitorOptions) {
   }
 
   function footerKeys(): [string, string][] {
+    const details: [string, string] = detail ? ["esc", m.keys.close] : ["enter", m.keys.details]
     if (!gameOpen) {
-      return detail
-        ? [["↑↓", m.keys.select], ["esc", m.keys.close], ["g", m.keys.game], ["q", m.keys.quit]]
-        : [["↑↓", m.keys.select], ["enter", m.keys.details], ["g", m.keys.game], ...(stage ? [["c", m.keys.characters] as [string, string]] : []), ["q", m.keys.quit]]
+      const characters: [string, string][] = stage && !detail ? [["c", m.keys.characters]] : []
+      return [["↑↓", m.keys.select], details, ["g", m.keys.game], ...characters, ["q", m.keys.quit]]
     }
-    const game = play.view()
-    const rest: [string, string][] = [["g", m.keys.close], ["↑↓", m.keys.select], ["q", m.keys.quit]]
-    if (game.phase === "mode") return [["←→", m.keys.choose], ["enter", m.keys.decide], ...rest]
-    if (game.phase === "play" && game.game.winner) return [["enter", m.keys.again], ...rest]
-    if (game.phase === "play" && game.thinking) return rest
-    return [["0-9", game.phase === "secret" ? m.game.number : m.keys.guess], ["enter", m.keys.decide], ...rest]
+    const rest: [string, string][] = [["g", m.keys.close], ["q", m.keys.quit]]
+    if (focus === "game") return [...games.footer(), ["tab", m.keys.list], ...rest]
+    return [["↑↓", m.keys.select], details, ["tab", m.keys.game], ...rest]
   }
 
   function drawFooter(frame: Frame, y: number) {
@@ -284,14 +297,16 @@ export function createMonitor(options: MonitorOptions) {
       text(frame, line, box.y, "┬", MUTED)
       for (let y = box.y + 1; y < box.y + box.rows - 1; y++) text(frame, line, y, "│", MUTED)
       text(frame, line, box.y + box.rows - 1, "┴", MUTED)
-      drawGame(frame, { x: line + 2, y: content.y, columns: GAME_COLUMNS - 2, rows: content.rows }, play.view(), m, opponent, spinner(time), mascotFor(frame, time))
+      gameRect = { x: line + 2, y: content.y, columns: GAME_COLUMNS - 2, rows: content.rows }
+      games.draw(frame, gameRect, spinner(time), focus === "game", mascotFor(frame, time))
       return { ...content, columns: line - 1 - content.x }
     }
     const gameRows = Math.min(Math.max(10, Math.floor(content.rows / 2)), Math.max(1, content.rows - 3))
     const listRows = content.rows - gameRows
     const ruleY = content.y + listRows
     text(frame, box.x, ruleY, `├${"─".repeat(Math.max(0, box.columns - 2))}┤`, MUTED)
-    drawGame(frame, { ...content, y: ruleY + 1, rows: gameRows - 1 }, play.view(), m, opponent, spinner(time), mascotFor(frame, time))
+    gameRect = { ...content, y: ruleY + 1, rows: gameRows - 1 }
+    games.draw(frame, gameRect, spinner(time), focus === "game", mascotFor(frame, time))
     return { ...content, rows: listRows }
   }
 
@@ -299,6 +314,8 @@ export function createMonitor(options: MonitorOptions) {
     const time = now()
     const { columns, rows: height } = frame.rect
     if (columns < 10 || height < 4) return
+    listRect = null
+    gameRect = null
     const box: Rect = { x: 0, y: 0, columns, rows: height - 1 }
     const inner = drawBox(frame.cells, box, {
       border: "rounded",
@@ -325,65 +342,78 @@ export function createMonitor(options: MonitorOptions) {
     drawFooter(frame, height - 1)
   }
 
-  function gameInput(key: Key): PlayInput | null {
-    if (key.name === "enter") return { kind: "enter" }
-    if (key.name === "backspace") return { kind: "backspace" }
-    if (key.name === "left") return { kind: "left" }
-    if (key.name === "right") return { kind: "right" }
-    if ((key.name === "char" || key.name === "paste") && digitsIn(key.text)) return { kind: "digits", text: key.text }
-    return null
+  function toggleGame() {
+    gameOpen = !gameOpen
+    if (gameOpen) {
+      detail = false
+      focus = "game"
+    }
+    games.show(gameOpen)
+  }
+
+  function listKeys(key: Key): boolean {
+    if (key.name === "up" || isChar(key, "k")) selection = moveSelection(rows, selection, -1)
+    else if (key.name === "down" || isChar(key, "j")) selection = moveSelection(rows, selection, 1)
+    else if (key.name === "home") selection = moveSelection(rows, selection, -rows.length)
+    else if (key.name === "end") selection = moveSelection(rows, selection, rows.length)
+    else if (key.name === "enter") detail = !detail
+    else if (key.name === "escape" && detail) detail = false
+    else return false
+    return true
+  }
+
+  /** A click on the game hands it the keys; one on the list selects the agent under it. */
+  function pointer(mouse: Mouse): boolean {
+    const { x, y } = mouse
+    if (gameOpen && gameRect && inside(gameRect, x, y)) {
+      if (mouse.action !== "press") return false
+      focus = "game"
+      games.click(x, y, mouse.button)
+      return true
+    }
+    if (!listRect || !inside(listRect, x, y)) return false
+    if (mouse.action === "scroll-up" || mouse.action === "scroll-down") {
+      selection = moveSelection(rows, selection, mouse.action === "scroll-up" ? -1 : 1)
+      return true
+    }
+    if (mouse.action !== "press" || mouse.button !== "left") return false
+    focus = "list"
+    // A session's row picks its main agent, the row under it.
+    const clicked = scroll + y - listRect.y
+    const index = rows[clicked]?.kind === "session" ? clicked + 1 : clicked
+    const row = rows[index]
+    if (row?.kind === "agent") selection = { key: row.key, index }
+    return true
   }
 
   function keys(key: Key): boolean {
-    if (key.name === "char" && key.text === "g" && !key.ctrl && !key.alt) {
-      gameOpen = !gameOpen
-      if (gameOpen) detail = false
+    if (key.name === "mouse") return key.mouse ? pointer(key.mouse) : false
+    if (isChar(key, "g")) {
+      toggleGame()
       return true
     }
-    if (gameOpen) {
+    if (gameOpen && key.name === "tab") {
+      focus = focus === "game" ? "list" : "game"
+      return true
+    }
+    const playing = gameOpen && focus === "game"
+    if (playing) {
+      if (games.keys(key)) return true
+      // esc while choosing a game closes the panel.
       if (key.name === "escape") {
-        gameOpen = false
-        return true
-      }
-      const input = gameInput(key)
-      if (input) {
-        play.input(input)
+        toggleGame()
         return true
       }
     }
-    if (key.name === "char" && key.text === "c" && !key.ctrl && !key.alt && stage) {
+    if (isChar(key, "c") && stage) {
       stageOn = !stageOn
       return true
     }
-    if (key.name === "up" || (key.name === "char" && key.text === "k")) {
-      selection = moveSelection(rows, selection, -1)
-      return true
-    }
-    if (key.name === "down" || (key.name === "char" && key.text === "j")) {
-      selection = moveSelection(rows, selection, 1)
-      return true
-    }
-    if (key.name === "home") {
-      selection = moveSelection(rows, selection, -rows.length)
-      return true
-    }
-    if (key.name === "end") {
-      selection = moveSelection(rows, selection, rows.length)
-      return true
-    }
-    if (key.name === "enter") {
-      detail = !detail
-      return true
-    }
-    if (key.name === "escape" && detail) {
-      detail = false
-      return true
-    }
-    if (key.name === "char" && key.text === "q" && !key.ctrl && !key.alt) {
+    if (isChar(key, "q")) {
       options.quit?.()
       return true
     }
-    return false
+    return playing ? false : listKeys(key)
   }
 
   return {
@@ -392,14 +422,14 @@ export function createMonitor(options: MonitorOptions) {
     keys,
     /**
      * Moves the game on and says whether anything on screen moves between polls: a spinner, the
-     * CPU thinking, or the characters. True when it's worth drawing again.
+     * CPU thinking, Minesweeper's clock, or the characters. True when it's worth drawing again.
      */
     tick(): boolean {
-      const moved = play.tick()
-      const thinking = gameOpen && play.thinking()
+      const moved = games.tick()
+      const busy = games.busy()
       const running = sessions.some((session) => [session.main, ...session.subagents].some((agent) => agent.status === "running"))
       const acting = stage !== null && stageOn
-      return moved || thinking || running || acting
+      return moved || busy || running || acting
     },
   }
 }
@@ -417,7 +447,7 @@ export function runMonitor(options: {
     quit: () => app.exit(0),
   })
   monitor.refresh()
-  const app = runApp({ view: monitor.view, keys: monitor.keys })
+  const app = runApp({ view: monitor.view, keys: monitor.keys, mouse: true })
   setInterval(() => {
     monitor.refresh()
     app.redraw()
