@@ -117,6 +117,7 @@ test("--plain starts without the characters, and a short screen leaves them out"
 test("your opponent sits beside the game's title", () => {
   const { app } = stageApp()
   app.press("g")
+  app.press("enter")
   const screen = app.screen()
   const title = screen.findIndex((row) => row.includes("Hit & Blow"))
   const x = screen[title]!.indexOf("Hit & Blow")

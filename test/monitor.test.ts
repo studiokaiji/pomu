@@ -4,6 +4,7 @@ import { createTestApp } from "tui"
 import type { AgentView } from "../src/log/agent.ts"
 import type { SessionView } from "../src/log/sessions.ts"
 import { moveSelection, newlyWaiting, orderSessions, rowsOf, settleSelection, statusesOf } from "../src/monitor/model.ts"
+import { startMinesweeperForTest } from "../src/game/minesweeper.ts"
 import { mulberry32 } from "../src/game/random.ts"
 import { createMonitor } from "../src/monitor/screen.ts"
 import { ms } from "./fixtures.ts"
@@ -71,6 +72,16 @@ test("only a change to waiting counts as newly waiting", () => {
   assert.equal(newlyWaiting(before, after), 1)
 })
 
+// One mine, just above the middle: the middle is a 1, and once the mine has a flag, opening the
+// rest from the middle clears the board.
+const ONE_MINE = [".........", ".........", ".........", "....*....", ".........", ".........", ".........", ".........", "........."]
+
+function oneMine() {
+  const started = startMinesweeperForTest(ONE_MINE)
+  assert.ok(started.ok)
+  return started.game
+}
+
 function monitorApp(initial: SessionView[], lang: "ja" | "en" = "ja", columns = 90) {
   let current = initial
   let time = ms(90)
@@ -83,6 +94,7 @@ function monitorApp(initial: SessionView[], lang: "ja" | "en" = "ja", columns = 
     quit: () => calls.quit++,
     opponent: "おもち",
     game: { random: mulberry32(1), thinkMs: 1000 },
+    mines: { start: oneMine },
   })
   monitor.refresh()
   const app = createTestApp({ columns, rows: 20, view: monitor.view, keys: monitor.keys })
@@ -194,23 +206,27 @@ test("a long list scrolls to keep the selection in view", () => {
   assert.equal(line(screen, "▾ s0"), -1)
 })
 
-test("g opens Hit & Blow beside the list on a wide screen; the list keeps working", () => {
+test("g opens the games beside the list on a wide screen; Hit & Blow takes enter and digits", () => {
   const { app } = monitorApp(busy(), "ja", 120)
   app.press("g")
   let screen = app.screen()
-  const title = line(screen, "Hit & Blow")
-  assert.equal(title, line(screen, "Fix CI"), "the game sits beside the list, on the same rows")
-  assert.match(screen[title]!, /│ Hit & Blow {2}vs おもち/)
-  assert.notEqual(line(screen, "モードを選んでください"), -1)
-  assert.match(screen.at(-1)!, /←→ 選ぶ {2}enter 決定 {2}g 閉じる/)
+  assert.equal(line(screen, "ゲーム"), line(screen, "Fix CI"), "the panel sits beside the list, on the same rows")
+  assert.notEqual(line(screen, "遊ぶゲームを選んでください"), -1)
+  assert.match(screen.at(-1)!, /↑↓ 選ぶ {2}enter 決定 {2}tab 一覧 {2}g 閉じる {2}q 終了/)
 
-  // enter is the game's now, not the details'; ↑↓ still move the list.
+  app.press("enter")
+  screen = app.screen()
+  assert.match(screen[line(screen, "Hit & Blow")]!, /│ Hit & Blow {2}vs おもち/)
+  assert.notEqual(line(screen, "モードを選んでください"), -1)
+  assert.match(screen.at(-1)!, /←→ 選ぶ {2}enter 決定 {2}esc 戻る {2}tab 一覧 {2}g 閉じる/)
+
+  // enter and ↓ are the game's now: no details, and the list keeps its selection.
   app.press("enter")
   app.press("down")
   screen = app.screen()
   assert.equal(line(screen, "ツールの履歴"), -1)
   assert.notEqual(line(screen, "あなたの数字を決めてください"), -1)
-  assert.equal(app.cell(4, line(screen, "Look around")).inverse, true)
+  assert.equal(app.cell(4, line(screen, "main")).inverse, true)
 
   // g closes it, and opening it again picks up where it was.
   app.type("48")
@@ -218,13 +234,42 @@ test("g opens Hit & Blow beside the list on a wide screen; the list keeps workin
   assert.equal(line(app.screen(), "Hit & Blow"), -1)
   app.press("g")
   assert.match(app.screen()[line(app.screen(), "数字 ›")]!, /数字 › 48__/)
+
+  // esc goes back to the choice, and from there closes the panel.
   app.press("escape")
-  assert.equal(line(app.screen(), "Hit & Blow"), -1)
+  assert.notEqual(line(app.screen(), "遊ぶゲームを選んでください"), -1)
+  app.press("escape")
+  assert.equal(line(app.screen(), "遊ぶゲーム"), -1)
 })
 
+test("tab hands the arrows to the list and back", () => {
+  const { app } = monitorApp(busy(), "ja", 120)
+  app.press("g")
+  app.press("down")
+  app.press("enter")
+  assert.notEqual(line(app.screen(), "[■]"), -1, "Minesweeper's cursor shows while it has the keys")
+
+  app.press("tab")
+  let screen = app.screen()
+  assert.match(screen.at(-1)!, /↑↓ 選択 {2}enter 詳細 {2}tab ゲーム {2}g 閉じる {2}q 終了/)
+  assert.equal(line(screen, "[■]"), -1)
+  app.press("down")
+  app.press("enter")
+  screen = app.screen()
+  assert.equal(app.cell(4, line(screen, "Look around")).inverse, true)
+  assert.notEqual(line(screen, "ツールの履歴 · Look around"), -1, "the details open beside the game")
+  assert.match(screen[line(screen, "ツールの履歴")]!, /^├─ ツールの履歴.*─┤ {2}■ ■/, "their rule stops at the game")
+
+  app.press("tab")
+  app.press("left")
+  screen = app.screen()
+  assert.match(screen[line(screen, "[■]")]!, /■ ■ ■\[■\]■ ■ ■ ■ ■/)
+  assert.equal(app.cell(4, line(screen, "Look around")).inverse, true, "the list stays where it was")
+})
 test("a game played on a narrow screen, below the list", () => {
   const { app, wait } = monitorApp(busy(), "ja", 80)
   app.press("g")
+  app.press("enter")
   const screen = app.screen()
   assert.ok(line(screen, "Hit & Blow") > line(screen, "Look around"), "the game goes below the list")
   app.press("enter")
@@ -245,4 +290,100 @@ test("a game played on a narrow screen, below the list", () => {
   assert.notEqual(line(over, "おもちの勝ち"), -1)
   assert.match(over[line(over, "あなたの数字")]!, /あなたの数字 {2}4821/)
   assert.match(over.at(-1)!, /enter もう一回/)
+})
+
+test("Minesweeper: arrows move, f flags, space opens, and the clock shows how long it took", () => {
+  const { app, wait } = monitorApp(busy(), "ja", 120)
+  app.press("g")
+  app.press("down")
+  app.press("enter")
+  let screen = app.screen()
+  const title = line(screen, "マインスイーパー")
+  assert.match(screen[title]!, /マインスイーパー {2}地雷 1 {2}00:00/)
+  assert.notEqual(line(screen, "最初に開くマスは必ず安全です"), -1)
+  assert.match(screen.at(-1)!, /↑↓←→ 移動 {2}space 開く {2}f 旗 {2}esc 戻る {2}tab 一覧/)
+  const middle = line(screen, "[■]")
+
+  app.press("space")
+  assert.match(app.screen()[middle]!, /■ ■ ■ ■\[1\]■ ■ ■ ■/)
+  app.press("up")
+  app.press("f")
+  wait(5000)
+  screen = app.screen()
+  assert.match(screen[middle - 1]!, /■ ■ ■ ■\[⚑\]■ ■ ■ ■/)
+  assert.match(screen[title]!, /地雷 0 {2}00:05/)
+
+  // Back on the 1, with its mine flagged: the rest opens, and that's the board.
+  app.press("down")
+  app.press("space")
+  screen = app.screen()
+  assert.notEqual(line(screen, "クリア！ 00:05"), -1)
+  assert.match(screen.at(-1)!, /enter もう一回 {2}esc 戻る/)
+  assert.equal(app.cell(4, line(screen, "main")).inverse, true, "the list never moved")
+
+  app.press("enter")
+  assert.match(app.screen()[title]!, /地雷 1 {2}00:00/)
+})
+
+test("Minesweeper's clock stops while the panel is closed", () => {
+  const { app, wait } = monitorApp(busy(), "ja", 120)
+  app.press("g")
+  app.press("down")
+  app.press("enter")
+  app.press("space")
+  wait(3000)
+  app.press("g")
+  wait(60_000)
+  app.press("g")
+  wait(1000)
+  assert.match(app.screen()[line(app.screen(), "マインスイーパー")]!, /00:04/)
+})
+
+test("the mouse: click a game and a cell, right-click a flag, click the list", () => {
+  const { app } = monitorApp(busy(), "ja", 120)
+  app.press("g")
+  const option = app.find("マインスイーパー")!
+  app.click(option.x, option.y)
+  const cursor = app.find("[■]")!
+  app.click(cursor.x + 1, cursor.y)
+  assert.match(app.screen()[cursor.y]!, /\[1\]/)
+
+  // A right click, as the terminal sends it: counted from 1.
+  app.input(`\x1b[<2;${cursor.x + 2};${cursor.y}M\x1b[<2;${cursor.x + 2};${cursor.y}m`)
+  let screen = app.screen()
+  assert.match(screen[cursor.y - 1]!, /\[⚑\]/, "the flag goes on the cell above, and the cursor with it")
+
+  const look = app.find("Look around")!
+  app.click(look.x, look.y)
+  screen = app.screen()
+  assert.equal(app.cell(4, look.y).inverse, true)
+  assert.match(screen.at(-1)!, /tab ゲーム/, "clicking the list hands it the keys")
+  assert.equal(line(screen, "[⚑]"), -1)
+
+  // The wheel over the list moves the selection.
+  app.wheel(look.x, look.y, "up")
+  assert.equal(app.cell(4, line(app.screen(), "main")).inverse, true)
+})
+
+test("Minesweeper on a short, wide screen: the board with the rest beside it", () => {
+  const { app } = monitorApp(busy(), "en", 80)
+  app.press("g")
+  app.press("down")
+  app.press("enter")
+  const screen = app.screen()
+  const title = line(screen, "Minesweeper")
+  assert.ok(title > line(screen, "Look around"), "below the list")
+  assert.match(screen[title]!, /│ {2}■ ■ ■ ■ ■ ■ ■ ■ ■ {3}Minesweeper/)
+  assert.match(screen[title + 1]!, /■ {3}Mines 1/)
+  assert.match(screen[title + 4]!, /\[■\].* {3}Your first cell is always safe/)
+})
+
+test("the mouse picks Hit & Blow and its mode too", () => {
+  const { app } = monitorApp(busy(), "ja", 120)
+  app.press("g")
+  const option = app.find("Hit & Blow")!
+  app.click(option.x, option.y)
+  const easy = app.find("かんたん")!
+  app.click(easy.x, easy.y)
+  assert.match(app.screen()[line(app.screen(), "数字 ›")]!, /数字 › ___(?!_)/, "three digits: easy")
 })

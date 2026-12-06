@@ -9,7 +9,25 @@ export interface Messages {
   status: { running: string; thinking: string; waiting: string; waitingSub: string; done: string }
   details: string
   noTools: string
-  keys: { select: string; details: string; close: string; quit: string; characters: string; game: string; choose: string; decide: string; guess: string; again: string }
+  keys: {
+    select: string
+    details: string
+    close: string
+    quit: string
+    characters: string
+    game: string
+    list: string
+    choose: string
+    decide: string
+    back: string
+    guess: string
+    again: string
+    move: string
+    open: string
+    flag: string
+  }
+  /** The game panel's choice of games. */
+  games: { title: string; choose: string; hitAndBlow: string; mines: string }
   game: {
     vs: (name: string) => string
     chooseMode: string
@@ -28,6 +46,15 @@ export interface Messages {
     won: (guesses: number) => string
     lost: (name: string, guesses: number) => string
   }
+  mines: {
+    name: string
+    /** Mines minus flags. */
+    left: (count: number) => string
+    /** Before the first open. */
+    hint: string
+    won: (time: string) => string
+    lost: string
+  }
 }
 
 const ja: Messages = {
@@ -37,7 +64,24 @@ const ja: Messages = {
   status: { running: "実行中", thinking: "考え中…", waiting: "入力待ち", waitingSub: "入力待ち", done: "完了" },
   details: "ツールの履歴",
   noTools: "まだツールを使っていません",
-  keys: { select: "選択", details: "詳細", close: "閉じる", quit: "終了", characters: "キャラ", game: "ゲーム", choose: "選ぶ", decide: "決定", guess: "予想", again: "もう一回" },
+  keys: {
+    select: "選択",
+    details: "詳細",
+    close: "閉じる",
+    quit: "終了",
+    characters: "キャラ",
+    game: "ゲーム",
+    list: "一覧",
+    choose: "選ぶ",
+    decide: "決定",
+    back: "戻る",
+    guess: "予想",
+    again: "もう一回",
+    move: "移動",
+    open: "開く",
+    flag: "旗",
+  },
+  games: { title: "ゲーム", choose: "遊ぶゲームを選んでください", hitAndBlow: "数字を当て合う", mines: "地雷をよけて開く" },
   game: {
     vs: (name) => `vs ${name}`,
     chooseMode: "モードを選んでください",
@@ -56,6 +100,13 @@ const ja: Messages = {
     won: (guesses) => `あなたの勝ち！ ${guesses} 回で当てました`,
     lost: (name, guesses) => `${name}の勝ち… ${guesses} 回で当てられました`,
   },
+  mines: {
+    name: "マインスイーパー",
+    left: (count) => `地雷 ${count}`,
+    hint: "最初に開くマスは必ず安全です",
+    won: (time) => `クリア！ ${time}`,
+    lost: "地雷を踏みました…",
+  },
 }
 
 const en: Messages = {
@@ -66,7 +117,24 @@ const en: Messages = {
   status: { running: "running", thinking: "thinking…", waiting: "waiting for you", waitingSub: "waiting", done: "done" },
   details: "Tool history",
   noTools: "No tools used yet",
-  keys: { select: "select", details: "details", close: "close", quit: "quit", characters: "characters", game: "game", choose: "choose", decide: "ok", guess: "guess", again: "again" },
+  keys: {
+    select: "select",
+    details: "details",
+    close: "close",
+    quit: "quit",
+    characters: "characters",
+    game: "game",
+    list: "list",
+    choose: "choose",
+    decide: "ok",
+    back: "back",
+    guess: "guess",
+    again: "again",
+    move: "move",
+    open: "open",
+    flag: "flag",
+  },
+  games: { title: "Games", choose: "Pick a game", hitAndBlow: "Guess each other's number", mines: "Open every safe cell" },
   game: {
     vs: (name) => `vs ${name}`,
     chooseMode: "Pick a mode",
@@ -84,6 +152,13 @@ const en: Messages = {
     invalid: { length: (digits) => `Use ${digits} digits`, repeat: "No repeated digits", "not-digit": "Digits only" },
     won: (guesses) => `You win! ${guesses} guesses`,
     lost: (name, guesses) => `${name} wins… in ${guesses} guesses`,
+  },
+  mines: {
+    name: "Minesweeper",
+    left: (count) => `Mines ${count}`,
+    hint: "Your first cell is always safe",
+    won: (time) => `Cleared in ${time}!`,
+    lost: "You hit a mine…",
   },
 }
 
