@@ -1,7 +1,8 @@
 // The monitor screen: every active session and its agents, updated every second. ↑↓ selects an
 // agent, enter opens its recent tools below the list, and an agent that starts waiting for the
-// person rings the bell. `g` opens a game of Hit & Blow beside the list, or below it when the
-// screen is narrow; the list keeps updating while you play.
+// person rings the bell. Above the list, the characters act out what each agent is doing (`c`
+// hides them). `g` opens a game of Hit & Blow beside the list, or below it when the screen is
+// narrow; the list keeps updating while you play.
 
 import { drawBox, paint, runApp, text, truncate, widthOf, type Frame, type Key, type Rect, type StyleInput } from "tui"
 import { clock, duration, timeOfDay } from "../format.ts"
@@ -10,8 +11,9 @@ import { messages, type Lang, type Messages } from "../i18n.ts"
 import { elapsedOf, type AgentStatus, type AgentView, type ToolCall } from "../log/agent.ts"
 import type { SessionView } from "../log/sessions.ts"
 import { toolLabel } from "../log/tools.ts"
+import type { Character } from "../sprite/index.ts"
 import { MUTED, put, putRight } from "./draw.ts"
-import { drawGame } from "./game-panel.ts"
+import { drawGame, type Mascot } from "./game-panel.ts"
 import {
   moveSelection,
   newlyWaiting,
@@ -23,6 +25,7 @@ import {
   type Selection,
   type Statuses,
 } from "./model.ts"
+import { createMascot, createStage } from "./stage.ts"
 
 const SPINNER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 const SPIN_MS = 100
@@ -55,6 +58,10 @@ export interface MonitorOptions {
   opponent?: string
   /** The game's random source and clock, for tests. */
   game?: PlayOptions
+  /** The character on the stage and in the game; no stage without one. */
+  character?: Character
+  /** Whether the stage shows at first: true unless `--plain`. */
+  stage?: boolean
 }
 
 interface Columns {
@@ -103,6 +110,9 @@ export function createMonitor(options: MonitorOptions) {
   let gameOpen = false
   const play = createPlay({ now, ...options.game })
   const opponent = options.opponent ?? "pomu"
+  const stage = options.character ? createStage(options.character) : null
+  const mascot = options.character ? createMascot(options.character) : null
+  let stageOn = options.stage ?? true
 
   function refresh() {
     let polled: SessionView[]
@@ -117,6 +127,11 @@ export function createMonitor(options: MonitorOptions) {
     const next = statusesOf(sessions)
     if (statuses && newlyWaiting(statuses, next) > 0) options.bell?.()
     statuses = next
+  }
+
+  function selectedSession(): string | null {
+    const row = rows[selection.index]
+    return row?.kind === "agent" && row.key === selection.key ? row.session.id : null
   }
 
   function selected(): AgentView | null {
@@ -227,7 +242,7 @@ export function createMonitor(options: MonitorOptions) {
     if (!gameOpen) {
       return detail
         ? [["↑↓", m.keys.select], ["esc", m.keys.close], ["g", m.keys.game], ["q", m.keys.quit]]
-        : [["↑↓", m.keys.select], ["enter", m.keys.details], ["g", m.keys.game], ["q", m.keys.quit]]
+        : [["↑↓", m.keys.select], ["enter", m.keys.details], ["g", m.keys.game], ...(stage ? [["c", m.keys.characters] as [string, string]] : []), ["q", m.keys.quit]]
     }
     const game = play.view()
     const rest: [string, string][] = [["g", m.keys.close], ["↑↓", m.keys.select], ["q", m.keys.quit]]
@@ -247,6 +262,21 @@ export function createMonitor(options: MonitorOptions) {
     }
   }
 
+  function mascotFor(frame: Frame, time: number): Mascot | undefined {
+    if (!mascot || !stageOn) return undefined
+    return { columns: mascot.columns, rows: mascot.rows, draw: (x, y, status) => mascot.draw(frame, x, y, status, time) }
+  }
+
+  /** Draws the characters at the top of `content`, and returns where the list goes under them. */
+  function drawStage(frame: Frame, box: Rect, content: Rect, time: number): Rect {
+    if (!stage || !stageOn || content.rows - stage.rows - 1 < 4) return content
+    stage.draw(frame, content, sessions, time, selectedSession())
+    const ruleY = content.y + stage.rows
+    const right = content.x + content.columns + 1
+    text(frame, box.x, ruleY, `├${"─".repeat(Math.max(0, right - box.x - 1))}┤`, MUTED)
+    return { ...content, y: ruleY + 1, rows: content.rows - stage.rows - 1 }
+  }
+
   /** Draws the game beside or below the list, and returns where the list goes. */
   function drawGamePanel(frame: Frame, box: Rect, content: Rect, time: number): Rect {
     if (box.columns >= SIDE_BY_SIDE) {
@@ -254,14 +284,14 @@ export function createMonitor(options: MonitorOptions) {
       text(frame, line, box.y, "┬", MUTED)
       for (let y = box.y + 1; y < box.y + box.rows - 1; y++) text(frame, line, y, "│", MUTED)
       text(frame, line, box.y + box.rows - 1, "┴", MUTED)
-      drawGame(frame, { x: line + 2, y: content.y, columns: GAME_COLUMNS - 2, rows: content.rows }, play.view(), m, opponent, spinner(time))
+      drawGame(frame, { x: line + 2, y: content.y, columns: GAME_COLUMNS - 2, rows: content.rows }, play.view(), m, opponent, spinner(time), mascotFor(frame, time))
       return { ...content, columns: line - 1 - content.x }
     }
     const gameRows = Math.min(Math.max(10, Math.floor(content.rows / 2)), Math.max(1, content.rows - 3))
     const listRows = content.rows - gameRows
     const ruleY = content.y + listRows
     text(frame, box.x, ruleY, `├${"─".repeat(Math.max(0, box.columns - 2))}┤`, MUTED)
-    drawGame(frame, { ...content, y: ruleY + 1, rows: gameRows - 1 }, play.view(), m, opponent, spinner(time))
+    drawGame(frame, { ...content, y: ruleY + 1, rows: gameRows - 1 }, play.view(), m, opponent, spinner(time), mascotFor(frame, time))
     return { ...content, rows: listRows }
   }
 
@@ -282,6 +312,7 @@ export function createMonitor(options: MonitorOptions) {
 
     let content: Rect = { x: inner.x + 1, y: inner.y, columns: inner.columns - 2, rows: inner.rows }
     if (gameOpen) content = drawGamePanel(frame, box, content, time)
+    content = drawStage(frame, box, content, time)
     const agent = detail ? selected() : null
     if (agent) {
       const paneRows = Math.max(3, Math.min(14, Math.floor(content.rows * 0.45)))
@@ -320,6 +351,10 @@ export function createMonitor(options: MonitorOptions) {
         return true
       }
     }
+    if (key.name === "char" && key.text === "c" && !key.ctrl && !key.alt && stage) {
+      stageOn = !stageOn
+      return true
+    }
     if (key.name === "up" || (key.name === "char" && key.text === "k")) {
       selection = moveSelection(rows, selection, -1)
       return true
@@ -356,19 +391,26 @@ export function createMonitor(options: MonitorOptions) {
     view,
     keys,
     /**
-     * Moves the game on and says whether anything on screen moves between polls: a spinner, or
-     * the CPU thinking. True when it's worth drawing again.
+     * Moves the game on and says whether anything on screen moves between polls: a spinner, the
+     * CPU thinking, or the characters. True when it's worth drawing again.
      */
     tick(): boolean {
       const moved = play.tick()
       const thinking = gameOpen && play.thinking()
       const running = sessions.some((session) => [session.main, ...session.subagents].some((agent) => agent.status === "running"))
-      return moved || thinking || running
+      const acting = stage !== null && stageOn
+      return moved || thinking || running || acting
     },
   }
 }
 
-export function runMonitor(options: { poll: () => SessionView[]; lang: Lang; opponent?: string }) {
+export function runMonitor(options: {
+  poll: () => SessionView[]
+  lang: Lang
+  opponent?: string
+  character?: Character
+  stage?: boolean
+}) {
   const monitor = createMonitor({
     ...options,
     bell: () => process.stdout.write("\x07"),

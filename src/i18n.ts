@@ -9,7 +9,7 @@ export interface Messages {
   status: { running: string; thinking: string; waiting: string; waitingSub: string; done: string }
   details: string
   noTools: string
-  keys: { select: string; details: string; close: string; quit: string; game: string; choose: string; decide: string; guess: string; again: string }
+  keys: { select: string; details: string; close: string; quit: string; characters: string; game: string; choose: string; decide: string; guess: string; again: string }
   game: {
     vs: (name: string) => string
     chooseMode: string
@@ -37,7 +37,7 @@ const ja: Messages = {
   status: { running: "実行中", thinking: "考え中…", waiting: "入力待ち", waitingSub: "入力待ち", done: "完了" },
   details: "ツールの履歴",
   noTools: "まだツールを使っていません",
-  keys: { select: "選択", details: "詳細", close: "閉じる", quit: "終了", game: "ゲーム", choose: "選ぶ", decide: "決定", guess: "予想", again: "もう一回" },
+  keys: { select: "選択", details: "詳細", close: "閉じる", quit: "終了", characters: "キャラ", game: "ゲーム", choose: "選ぶ", decide: "決定", guess: "予想", again: "もう一回" },
   game: {
     vs: (name) => `vs ${name}`,
     chooseMode: "モードを選んでください",
@@ -66,7 +66,7 @@ const en: Messages = {
   status: { running: "running", thinking: "thinking…", waiting: "waiting for you", waitingSub: "waiting", done: "done" },
   details: "Tool history",
   noTools: "No tools used yet",
-  keys: { select: "select", details: "details", close: "close", quit: "quit", game: "game", choose: "choose", decide: "ok", guess: "guess", again: "again" },
+  keys: { select: "select", details: "details", close: "close", quit: "quit", characters: "characters", game: "game", choose: "choose", decide: "ok", guess: "guess", again: "again" },
   game: {
     vs: (name) => `vs ${name}`,
     chooseMode: "Pick a mode",

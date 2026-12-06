@@ -4,26 +4,28 @@ import { formatSessions } from "./dump.ts"
 import { langFromEnv, type Lang } from "./i18n.ts"
 import { createSessionWatcher } from "./log/sessions.ts"
 import { runMonitor } from "./monitor/screen.ts"
-import { loadBuiltinCharacters } from "./sprite/index.ts"
+import { loadBuiltinCharacters, type Character } from "./sprite/index.ts"
 
 const HELP = `pomu — a pixel buddy that watches your Claude Code agents
 
 Usage
-  pomu [--active <minutes>] [--root <dir>] [--lang ja|en]
+  pomu [--plain] [--active <minutes>] [--root <dir>] [--lang ja|en]
   pomu dump [--follow] [--active <minutes>] [--root <dir>]
 
   (no command)  Watch the active sessions on a full screen: ↑↓ select, enter details,
-                g play Hit & Blow, q quit
+                g play Hit & Blow, c show or hide the characters, q quit
   dump          Print the active sessions and their agents as text
   --follow      Keep printing every second (Ctrl+C to stop)
   --active      How recently a session must have changed to count as active (default 5)
   --root        Where Claude Code keeps its projects (default ~/.claude/projects)
+  --plain       Start without the characters
   --lang        The screen's language (default: from LANG)`
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     follow: { type: "boolean", short: "f" },
+    plain: { type: "boolean" },
     active: { type: "string" },
     root: { type: "string" },
     lang: { type: "string" },
@@ -56,17 +58,24 @@ if (command === undefined) {
     console.error("pomu needs a terminal. Try `pomu dump` to print the sessions as text.")
     process.exit(1)
   }
-  runMonitor({ poll: () => watcher.poll(), lang, opponent: opponentName(lang) })
+  const character = defaultCharacter()
+  runMonitor({
+    poll: () => watcher.poll(),
+    lang,
+    character,
+    opponent: character?.name[lang] ?? "pomu",
+    stage: values.plain !== true,
+  })
 } else {
   dump()
 }
 
-/** Your Hit & Blow opponent: Mochi, until you can pick a character. */
-function opponentName(lang: Lang): string {
+/** Mochi, until you can pick a character. Without one, pomu runs with no characters. */
+function defaultCharacter(): Character | undefined {
   try {
-    return loadBuiltinCharacters().find((character) => character.id === "mochi")?.name[lang] ?? "pomu"
+    return loadBuiltinCharacters().find((character) => character.id === "mochi")
   } catch {
-    return "pomu"
+    return undefined
   }
 }
 
